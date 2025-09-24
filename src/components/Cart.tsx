@@ -1,3 +1,4 @@
+// src/components/Cart.tsx
 import React, { useState, useEffect } from 'react';
 import { ShoppingCart, X, CreditCard, Banknote, FileText, User, MapPin, Edit3, Check, AlertTriangle } from 'lucide-react';
 import { useStore } from '../store/useStore';
@@ -19,7 +20,7 @@ interface CartProps {
 }
 
 const Cart: React.FC<CartProps> = ({ isOpen, onClose, onCheckout }) => {
-  const { cart, removeFromCart, updateCartQuantity, getCartTotal } = useStore();
+  const { cart, removeFromCart, updateCartQuantity } = useStore();
   const [showCheckout, setShowCheckout] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'efectivo' | 'transferencia' | 'expensa' | 'combinado'>('efectivo');
   const [customerName, setCustomerName] = useState('');
@@ -287,7 +288,7 @@ const Cart: React.FC<CartProps> = ({ isOpen, onClose, onCheckout }) => {
                                   </span>
                                 )}
                                 <button
-                                  onClick={() => handleStartEditingPrice(item.product.id)}
+                                  onClick={() => setEditingProductId(item.product.id)}
                                   className="text-gray-400 hover:text-gray-600 p-1"
                                   title="Editar precio"
                                 >
@@ -355,7 +356,8 @@ const Cart: React.FC<CartProps> = ({ isOpen, onClose, onCheckout }) => {
           </>
         ) : (
           <>
-            <div className="flex-1 overflow-y-auto p-4">
+            <div className="flex-1 overflow-y-auto p-4 pb-28">
+              {/* ↑ pb-28 para evitar cualquier solapamiento con marcas de agua o barras fijas */}
               <div className="space-y-6">
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Finalizar Venta</h3>
@@ -546,20 +548,21 @@ const Cart: React.FC<CartProps> = ({ isOpen, onClose, onCheckout }) => {
                 )}
               </div>
             </div>
-            
-            <div className="border-t p-4">
-              <div className="flex space-x-3">
-                <button
-                  onClick={handleCancel}
-                  className="flex-1 bg-gray-200 text-gray-800 py-3 rounded-lg font-medium hover:bg-gray-300 transition-colors"
-                >
-                  Cancelar
-                </button>
+
+            {/* Footer fijo y alto, con Confirmar arriba y Cancelar abajo */}
+            <div className="border-t p-4 bg-white sticky bottom-0">
+              <div className="flex flex-col space-y-3">
                 <button
                   onClick={handleConfirmSale}
-                  className="flex-1 bg-green-600 text-white py-3 rounded-lg font-medium hover:bg-green-700 transition-colors"
+                  className="w-full bg-green-600 text-white py-3 rounded-lg font-medium hover:bg-green-700 transition-colors"
                 >
                   Confirmar Venta
+                </button>
+                <button
+                  onClick={handleCancel}
+                  className="w-full bg-gray-200 text-gray-800 py-3 rounded-lg font-medium hover:bg-gray-300 transition-colors"
+                >
+                  Cancelar
                 </button>
               </div>
             </div>
