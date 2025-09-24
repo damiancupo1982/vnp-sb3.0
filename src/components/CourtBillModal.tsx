@@ -169,9 +169,7 @@ const CourtBillModal: React.FC<CourtBillModalProps> = ({
     onComplete({
       services: selectedServices,
       kioskItems: selectedKioskItems,
-      paymentMethod,
-      paymentAmounts: paymentMethod === 'combinado' ? paymentAmounts : undefined
-      paymentAmounts: paymentMethod === 'combinado' ? paymentAmounts : undefined
+      paymentMethod
     });
   };
   

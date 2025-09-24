@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Minus, User, Users, Save, Mail, Phone, MapPin, FileText } from 'lucide-react';
+import { X, Plus, Minus, User, Users, Save, Mail, Phone, MapPin, FileText, AlertTriangle } from 'lucide-react';
 import { CarnetFormData, SocioMember, BARRIOS_DISPONIBLES, CONDICIONES_DISPONIBLES, VINCULOS_DISPONIBLES } from '../types/carnets';
 
 interface CarnetDialogProps {
