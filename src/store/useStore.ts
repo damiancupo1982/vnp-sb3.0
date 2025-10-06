@@ -103,8 +103,8 @@ interface StoreState {
   setLoading: (loading: boolean) => void;
   setAdmin: (isAdmin: boolean) => void;
 
-  /** NUEVO: registrar retiro de efectivo y actualizar totales del turno */
-  withdrawCash: (amount: number, notes?: string) => Promise<void>;
+  /** NUEVO: registrar retiro de efectivo o transferencia y actualizar totales del turno */
+  withdrawCash: (amount: number, notes?: string, method?: 'efectivo' | 'transferencia') => Promise<void>;
   
   // Computed
   getCartTotal: () => number;
@@ -213,8 +213,8 @@ export const useStore = create<StoreState>()(
       
       clearCart: () => set({ cart: [] }),
       
-      /** NUEVO: retiro de efectivo */
-      withdrawCash: async (amount, notes) => {
+      /** NUEVO: retiro de efectivo o transferencia */
+      withdrawCash: async (amount, notes, method = 'efectivo') => {
         if (!amount || amount <= 0) return;
 
         const state = get();
@@ -226,23 +226,29 @@ export const useStore = create<StoreState>()(
           kind: 'retiro',
           receiptNumber: nextReceipt('RT'),
           total: -Math.abs(amount),
-          paymentMethod: 'efectivo',
-          paymentBreakdown: { efectivo: -Math.abs(amount) },
+          paymentMethod: method,
+          paymentBreakdown: method === 'efectivo'
+            ? { efectivo: -Math.abs(amount) }
+            : { transferencia: -Math.abs(amount) },
           adminName: activeTurn?.adminName ?? 'Admin',
           notes,
           createdAt: new Date().toISOString(),
         };
         pushLocalTransaction(tx);
 
-        // 2) Actualizar totales de turno en memoria (efectivo y total bajan)
+        // 2) Actualizar totales de turno en memoria
         if (activeTurn) {
           const updatedTurn: AdminTurn = {
             ...activeTurn,
             totals: {
               ...activeTurn.totals,
-              efectivo: (activeTurn.totals?.efectivo ?? 0) - Math.abs(amount),
+              efectivo: method === 'efectivo'
+                ? (activeTurn.totals?.efectivo ?? 0) - Math.abs(amount)
+                : (activeTurn.totals?.efectivo ?? 0),
+              transferencia: method === 'transferencia'
+                ? (activeTurn.totals?.transferencia ?? 0) - Math.abs(amount)
+                : (activeTurn.totals?.transferencia ?? 0),
               total: (activeTurn.totals?.total ?? 0) - Math.abs(amount),
-              transferencia: activeTurn.totals?.transferencia ?? 0,
               expensa: activeTurn.totals?.expensa ?? 0,
             }
           };

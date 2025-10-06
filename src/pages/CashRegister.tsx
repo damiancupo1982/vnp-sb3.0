@@ -60,6 +60,7 @@ const CashRegister: React.FC = () => {
   // Estados para retiro
   const [withdrawalAmount, setWithdrawalAmount] = useState(0);
   const [withdrawalNotes, setWithdrawalNotes] = useState('');
+  const [withdrawalMethod, setWithdrawalMethod] = useState<'efectivo' | 'transferencia'>('efectivo');
   
   // Estados para gasto
   const [expenseConcept, setExpenseConcept] = useState('');
@@ -171,7 +172,7 @@ const CashRegister: React.FC = () => {
             lote: '0',
             origen: 'Retiro de Caja',
             total: tx.total, // ya viene NEGATIVO
-            metodo: 'efectivo',
+            metodo: tx.paymentMethod || 'efectivo',
             items: [],
             adminName: tx.adminName,
             notes: tx.notes,
@@ -273,24 +274,25 @@ const CashRegister: React.FC = () => {
 
   const realTotals = calculateRealTotals();
 
-  // **MODIFICADO**: usar withdrawCash del store
   const handleWithdrawal = async () => {
     if (!activeTurn || withdrawalAmount <= 0) return;
 
-    if (withdrawalAmount > Math.max(0, realTotals.efectivo)) {
-      alert(`No hay suficiente efectivo en caja. Disponible: $${realTotals.efectivo.toFixed(2)}`);
+    const availableAmount = withdrawalMethod === 'efectivo' ? realTotals.efectivo : realTotals.transferencia;
+    const methodLabel = withdrawalMethod === 'efectivo' ? 'efectivo' : 'transferencia';
+
+    if (withdrawalAmount > Math.max(0, availableAmount)) {
+      alert(`No hay suficiente ${methodLabel} en caja. Disponible: $${availableAmount.toFixed(2)}`);
       return;
     }
 
     try {
-      await withdrawCash(withdrawalAmount, withdrawalNotes);
+      await withdrawCash(withdrawalAmount, withdrawalNotes, withdrawalMethod);
       setWithdrawalAmount(0);
       setWithdrawalNotes('');
+      setWithdrawalMethod('efectivo');
       setShowWithdrawalModal(false);
-      // recargar lista con el retiro local recién creado
       loadTurnTransactions();
-      
-      // Forzar actualización del historial de transacciones
+
       setTimeout(() => {
         window.dispatchEvent(new CustomEvent('withdrawal-added'));
       }, 100);
@@ -957,17 +959,51 @@ const CashRegister: React.FC = () => {
             </div>
             
             <div className="p-6">
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Método de retiro
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => setWithdrawalMethod('efectivo')}
+                    className={`flex items-center justify-center px-4 py-3 rounded-lg border-2 transition-colors ${
+                      withdrawalMethod === 'efectivo'
+                        ? 'border-green-500 bg-green-50 text-green-700'
+                        : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400'
+                    }`}
+                  >
+                    <Banknote className="h-5 w-5 mr-2" />
+                    Efectivo
+                  </button>
+                  <button
+                    onClick={() => setWithdrawalMethod('transferencia')}
+                    className={`flex items-center justify-center px-4 py-3 rounded-lg border-2 transition-colors ${
+                      withdrawalMethod === 'transferencia'
+                        ? 'border-blue-500 bg-blue-50 text-blue-700'
+                        : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400'
+                    }`}
+                  >
+                    <CreditCard className="h-5 w-5 mr-2" />
+                    Transferencia
+                  </button>
+                </div>
+              </div>
+
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
                 <div className="flex items-center">
                   <AlertTriangle className="h-5 w-5 text-yellow-600 mr-2" />
                   <div>
                     <p className="text-sm font-medium text-yellow-800">
-                      Efectivo disponible: ${realTotals.efectivo.toFixed(2)}
+                      {withdrawalMethod === 'efectivo' ? 'Efectivo' : 'Transferencia'} disponible: $
+                      {withdrawalMethod === 'efectivo'
+                        ? realTotals.efectivo.toFixed(2)
+                        : realTotals.transferencia.toFixed(2)
+                      }
                     </p>
                   </div>
                 </div>
               </div>
-              
+
               <div className="mb-4">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Monto a retirar
@@ -979,7 +1015,7 @@ const CashRegister: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
                   placeholder="0.00"
                   min="0"
-                  max={Math.max(0, realTotals.efectivo)}
+                  max={Math.max(0, withdrawalMethod === 'efectivo' ? realTotals.efectivo : realTotals.transferencia)}
                   step="0.01"
                 />
               </div>
@@ -1006,7 +1042,7 @@ const CashRegister: React.FC = () => {
                 </button>
                 <button
                   onClick={handleWithdrawal}
-                  disabled={withdrawalAmount <= 0 || withdrawalAmount > Math.max(0, realTotals.efectivo)}
+                  disabled={withdrawalAmount <= 0 || withdrawalAmount > Math.max(0, withdrawalMethod === 'efectivo' ? realTotals.efectivo : realTotals.transferencia)}
                   className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   Confirmar Retiro
