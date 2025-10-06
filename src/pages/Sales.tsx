@@ -6,20 +6,20 @@ import ProductCard from '../components/ProductCard';
 import Cart from '../components/Cart';
 
 const Sales: React.FC = () => {
-  const { 
-    products, 
-    cart, 
+  const {
+    products,
+    cart,
     activeTurn,
     setActiveTurn,
     isAdmin,
-    addToCart, 
-    removeFromCart, 
-    updateCartQuantity, 
-    clearCart, 
+    addToCart,
+    removeFromCart,
+    updateCartQuantity,
+    clearCart,
     getCartTotal,
     refreshData
   } = useStore();
-  
+
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -27,10 +27,59 @@ const Sales: React.FC = () => {
   const [showTurnModal, setShowTurnModal] = useState(false);
   const [adminName, setAdminName] = useState('');
   const [initialCash, setInitialCash] = useState(0);
-  
+  const [realTotals, setRealTotals] = useState({ efectivo: 0, transferencia: 0, expensa: 0, total: 0 });
+
   useEffect(() => {
     refreshData();
   }, []);
+
+  useEffect(() => {
+    if (activeTurn) {
+      calculateRealTotals();
+    }
+  }, [activeTurn]);
+
+  useEffect(() => {
+    const handleWithdrawalAdded = () => {
+      if (activeTurn) {
+        calculateRealTotals();
+      }
+    };
+
+    window.addEventListener('withdrawal-added', handleWithdrawalAdded);
+    return () => window.removeEventListener('withdrawal-added', handleWithdrawalAdded);
+  }, [activeTurn]);
+
+  const calculateRealTotals = () => {
+    if (!activeTurn) return;
+
+    let totals = {
+      efectivo: activeTurn.totals.efectivo || 0,
+      transferencia: activeTurn.totals.transferencia || 0,
+      expensa: activeTurn.totals.expensa || 0,
+      total: activeTurn.totals.total || 0
+    };
+
+    try {
+      const localTransactions = JSON.parse(localStorage.getItem('villanueva-transactions') || '[]');
+      const turnStart = new Date(activeTurn.startDate);
+
+      localTransactions
+        .filter((tx: any) => tx && tx.kind === 'retiro' && new Date(tx.createdAt) >= turnStart)
+        .forEach((tx: any) => {
+          if (tx.paymentBreakdown) {
+            totals.efectivo += tx.paymentBreakdown.efectivo || 0;
+            totals.transferencia += tx.paymentBreakdown.transferencia || 0;
+            totals.expensa += tx.paymentBreakdown.expensa || 0;
+          }
+          totals.total += tx.total;
+        });
+    } catch (e) {
+      console.warn('Error calculando totales reales:', e);
+    }
+
+    setRealTotals(totals);
+  };
   
   const filteredProducts = products.filter(product => {
     const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -330,7 +379,7 @@ const Sales: React.FC = () => {
                 </div>
                 <div className="ml-3">
                   <p className="text-sm font-medium text-green-800">Efectivo</p>
-                  <p className="text-lg font-bold text-green-900">${activeTurn.totals.efectivo}</p>
+                  <p className="text-lg font-bold text-green-900">${realTotals.efectivo.toFixed(2)}</p>
                 </div>
               </div>
             </div>
@@ -342,7 +391,7 @@ const Sales: React.FC = () => {
                 </div>
                 <div className="ml-3">
                   <p className="text-sm font-medium text-green-800">Transferencia</p>
-                  <p className="text-lg font-bold text-green-900">${activeTurn.totals.transferencia}</p>
+                  <p className="text-lg font-bold text-green-900">${realTotals.transferencia.toFixed(2)}</p>
                 </div>
               </div>
             </div>
@@ -354,7 +403,7 @@ const Sales: React.FC = () => {
                 </div>
                 <div className="ml-3">
                   <p className="text-sm font-medium text-green-800">Expensa</p>
-                  <p className="text-lg font-bold text-green-900">${activeTurn.totals.expensa}</p>
+                  <p className="text-lg font-bold text-green-900">${realTotals.expensa.toFixed(2)}</p>
                 </div>
               </div>
             </div>
@@ -366,7 +415,7 @@ const Sales: React.FC = () => {
                 </div>
                 <div className="ml-3">
                   <p className="text-sm font-medium text-green-800">Total General</p>
-                  <p className="text-lg font-bold text-green-900">${activeTurn.totals.total}</p>
+                  <p className="text-lg font-bold text-green-900">${realTotals.total.toFixed(2)}</p>
                 </div>
               </div>
             </div>
