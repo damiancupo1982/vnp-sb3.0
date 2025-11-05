@@ -227,3 +227,31 @@ export interface StockLevel {
   level: 'high' | 'medium' | 'low' | 'empty';
   percentage: number;
 }
+
+export type UserRole = 'admin' | 'seller';
+
+export interface UserAccount {
+  id: string;
+  name: string;
+  username: string;
+  role: UserRole;
+  password: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BusinessConfig {
+  id: string;
+  businessName: string;
+  tagline?: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  state?: string;
+  zipCode?: string;
+  phone: string;
+  email?: string;
+  website?: string;
+  updatedAt: string;
+}
