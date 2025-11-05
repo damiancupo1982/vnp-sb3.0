@@ -21,6 +21,88 @@ Sistema completo de gestión para complejo de canchas de pádel con kiosco integ
 | 🔄 **En Desarrollo** | 4/48 | **8.3%** |
 | ❌ **Pendientes** | 1/48 | **2.1%** |
 
+## 🧭 Guía para Descargar y Probar el Proyecto (para principiantes)
+
+Sigue estos pasos súper detallados si nunca antes descargaste un proyecto de código abierto. Solo necesitás una computadora con conexión a internet.
+
+### 1. Preparar tu computadora
+
+1. **Instalá Node.js** (incluye `npm` automáticamente):
+   - Entrá a [https://nodejs.org](https://nodejs.org) y descargá la versión _LTS_.
+   - Ejecutá el instalador con doble clic y aceptá todas las opciones por defecto.
+   - Cuando termine, abrí una terminal y escribí `node -v`. Si ves un número (por ejemplo `v20.x.x`), la instalación fue exitosa.
+2. **Creá una carpeta de trabajo** en tu escritorio para tener todo ordenado. Por ejemplo, `C:\Proyectos\villanueva-padel` en Windows o `~/Proyectos/villanueva-padel` en macOS/Linux.
+
+### 2. Descargá el código fuente
+
+Elegí una de las dos opciones (las dos sirven, no hace falta hacer ambas):
+
+**Opción A – Usando Git (recomendado si querés actualizar el proyecto después)**
+
+1. Instalá [Git](https://git-scm.com/downloads) y aceptá todas las opciones por defecto.
+2. Abrí la terminal (PowerShell en Windows, Terminal en macOS/Linux) y ubicáte en la carpeta que creaste:
+   ```bash
+   cd C:\Proyectos\villanueva-padel
+   ```
+3. Ejecutá el comando de clonación (reemplazá `<URL-del-repositorio>` por la URL real que te compartieron):
+   ```bash
+   git clone <URL-del-repositorio>
+   ```
+4. Entrá a la carpeta del proyecto clonado:
+   ```bash
+   cd villanueva-padel
+   ```
+
+**Opción B – Descargando un archivo ZIP (más simple si solo querés ver el proyecto)**
+
+1. Abrí el navegador y entrá a la página del repositorio (ejemplo: GitHub).
+2. Buscá el botón **Code** y elegí **Download ZIP**.
+3. Una vez descargado, buscá el ZIP en tu carpeta de descargas, hacé clic derecho y seleccioná **Extraer** o **Descomprimir**.
+4. Mové la carpeta descomprimida a tu carpeta de trabajo (`Proyectos/villanueva-padel`).
+5. Abrí la terminal y navegá hasta la carpeta del proyecto. En Windows sería algo así:
+   ```bash
+   cd C:\Proyectos\villanueva-padel\villanueva-padel-main
+   ```
+
+### 3. Instalá las dependencias
+
+1. Asegurate de estar dentro de la carpeta del proyecto (donde está el archivo `package.json`).
+2. Ejecutá:
+   ```bash
+   npm install
+   ```
+   Este comando descarga todas las librerías que el proyecto necesita. La primera vez puede tardar unos minutos.
+
+### 4. Ejecutá el proyecto en modo desarrollo
+
+1. En la misma terminal, escribí:
+   ```bash
+   npm run dev
+   ```
+2. Vite te mostrará una dirección similar a `http://localhost:5173`. Copiá esa URL y pegala en tu navegador.
+3. ¡Listo! Ya podés usar la aplicación en tu máquina. Si hacés cambios en el código, la página se actualiza sola.
+
+### 5. Construí el proyecto para producción (opcional)
+
+Si querés generar la versión optimizada para subirla a un servidor, corré:
+
+```bash
+npm run build
+```
+
+Esto crea una carpeta `dist/` con los archivos listos para publicar.
+
+### 6. Problemas comunes y cómo resolverlos
+
+| Problema | Solución rápida |
+|----------|-----------------|
+| `npm` no es reconocido | Reinstalá Node.js o reiniciá la terminal. |
+| Error de permisos en macOS/Linux | Anteponé `sudo` al comando (`sudo npm install`). |
+| La app no abre en el navegador | Revisá que el comando `npm run dev` siga ejecutándose y que estés copiando bien la URL. |
+| La terminal queda “congelada” | Es normal: el servidor sigue corriendo. Para detenerlo presioná `Ctrl + C`. |
+
+> 💡 **Consejo:** mantené la terminal abierta mientras usás la app. Para cerrar el servidor, usá `Ctrl + C`. Si querés volver a iniciarlo más tarde, repetí el paso `npm run dev`.
+
 ### **🚀 Funcionalidades Principales Completadas**
 - ✅ Sistema de ventas completo con carrito
 - ✅ Gestión de canchas y servicios adicionales

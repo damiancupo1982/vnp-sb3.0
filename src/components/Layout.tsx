@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { 
-  ShoppingCart, 
-  Package, 
-  BarChart3, 
-  TrendingUp, 
-  Home, 
-  Shield, 
-  LogOut, 
-  Calendar, 
-  DollarSign, 
-  Receipt, 
-  Clock, 
+import {
+  ShoppingCart,
+  Package,
+  BarChart3,
+  TrendingUp,
+  Home,
+  Shield,
+  LogOut,
+  Calendar,
+  DollarSign,
+  Receipt,
+  Clock,
   Users,
-  Database,
+  Settings,
   Menu,
   X,
   ChevronRight
@@ -22,11 +22,12 @@ import { useStore } from '../store/useStore';
 import AdminLogin from './AdminLogin';
 
 const Layout: React.FC = () => {
-  const { isAdmin, setAdmin } = useStore();
+  const { isAdmin, currentUser, businessConfig, logout } = useStore();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  
+
   const handleLogout = () => {
-    setAdmin(false);
+    logout();
+    setIsSidebarOpen(false);
   };
 
   const toggleSidebar = () => {
@@ -36,6 +37,13 @@ const Layout: React.FC = () => {
   const closeSidebar = () => {
     setIsSidebarOpen(false);
   };
+
+  const businessName = businessConfig?.businessName || 'Kiosco Deportivo';
+  const tagline = businessConfig?.tagline || 'Energía para cada partido';
+  const locationLabel = [businessConfig?.addressLine1, businessConfig?.city]
+    .filter(Boolean)
+    .join(' · ');
+  const contactLabel = businessConfig?.phone || businessConfig?.email || '';
 
   const navigationItems = [
     {
@@ -115,6 +123,13 @@ const Layout: React.FC = () => {
       description: "Historial completo de transacciones",
       adminOnly: true
     },
+    {
+      to: "/settings",
+      icon: Settings,
+      label: "Configuración",
+      description: "Datos del negocio, usuarios y backups",
+      adminOnly: true
+    },
   ];
 
   const visibleItems = navigationItems.filter(item => !item.adminOnly || isAdmin);
@@ -134,22 +149,48 @@ const Layout: React.FC = () => {
               </button>
               
               <Home className="h-8 w-8 text-green-600 mr-3" />
-              <div>
-                <h1 className="text-xl font-bold text-gray-900">VNP-San Benito2.0 dc1 (vp2.0 duplicated)</h1>
-                {isAdmin && (
-                  <span className="text-xs text-green-600 font-medium">Modo Administrador</span>
-                )}
+              <div className="space-y-0.5">
+                <h1 className="text-xl font-bold text-gray-900 leading-tight">{businessName}</h1>
+                <p className="text-sm text-gray-500">{tagline}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {locationLabel && (
+                    <span className="text-xs text-gray-400">{locationLabel}</span>
+                  )}
+                  {currentUser && (
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full border ${
+                        currentUser.role === 'admin'
+                          ? 'bg-green-50 border-green-200 text-green-600'
+                          : 'bg-blue-50 border-blue-200 text-blue-600'
+                      }`}
+                    >
+                      {currentUser.role === 'admin' ? 'Modo Administrador' : 'Perfil Usuario'}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-            
+
             <div className="flex items-center space-x-4">
-              {!isAdmin ? (
-                <AdminLogin />
-              ) : (
+              {currentUser ? (
                 <div className="flex items-center space-x-3">
-                  <div className="flex items-center px-3 py-1 bg-green-100 rounded-full">
-                    <Shield className="h-4 w-4 text-green-600 mr-1" />
-                    <span className="text-xs font-medium text-green-700">Admin</span>
+                  <div className="hidden sm:flex flex-col items-end">
+                    <span className="text-sm font-semibold text-gray-900">{currentUser.name}</span>
+                    <span className="text-xs text-gray-500">
+                      {currentUser.role === 'admin' ? 'Administrador' : 'Usuario vendedor'}
+                    </span>
+                  </div>
+                  <div
+                    className={`flex items-center px-3 py-1 rounded-full border ${
+                      currentUser.role === 'admin'
+                        ? 'bg-green-50 border-green-200 text-green-700'
+                        : 'bg-blue-50 border-blue-200 text-blue-700'
+                    }`}
+                  >
+                    <Shield className={`h-4 w-4 mr-1 ${currentUser.role === 'admin' ? 'text-green-600' : 'text-blue-600'}`} />
+                    <span className="text-xs font-medium">
+                      {currentUser.role === 'admin' ? 'Admin' : 'Usuario'}
+                    </span>
                   </div>
                   <button
                     onClick={handleLogout}
@@ -159,6 +200,8 @@ const Layout: React.FC = () => {
                     Salir
                   </button>
                 </div>
+              ) : (
+                <AdminLogin />
               )}
             </div>
           </div>
@@ -182,8 +225,11 @@ const Layout: React.FC = () => {
           <div className="flex items-center">
             <Home className="h-6 w-6 text-green-600 mr-2" />
             <div>
-              <h2 className="text-lg font-semibold text-gray-900">Villanueva Pádel</h2>
-              <p className="text-sm text-gray-600">Sistema de Gestión</p>
+              <h2 className="text-lg font-semibold text-gray-900">{businessName}</h2>
+              <p className="text-sm text-gray-600">{tagline}</p>
+              {locationLabel && (
+                <p className="text-xs text-gray-500 mt-1">{locationLabel}</p>
+              )}
             </div>
           </div>
           <button
@@ -195,13 +241,27 @@ const Layout: React.FC = () => {
         </div>
 
         {/* Admin Status */}
-        {isAdmin && (
-          <div className="p-4 bg-green-50 border-b border-green-200 flex-shrink-0">
+        {currentUser && (
+          <div
+            className={`p-4 border-b flex-shrink-0 ${
+              currentUser.role === 'admin'
+                ? 'bg-green-50 border-green-200'
+                : 'bg-blue-50 border-blue-200'
+            }`}
+          >
             <div className="flex items-center">
-              <Shield className="h-5 w-5 text-green-600 mr-2" />
+              <Shield
+                className={`h-5 w-5 mr-2 ${
+                  currentUser.role === 'admin' ? 'text-green-600' : 'text-blue-600'
+                }`}
+              />
               <div>
-                <p className="text-sm font-medium text-green-800">Modo Administrador</p>
-                <p className="text-xs text-green-600">Acceso completo al sistema</p>
+                <p className="text-sm font-medium text-gray-800">{currentUser.name}</p>
+                <p className="text-xs text-gray-600">
+                  {currentUser.role === 'admin'
+                    ? 'Administrador con acceso completo'
+                    : 'Usuario vendedor con acceso operativo'}
+                </p>
               </div>
             </div>
           </div>
@@ -262,15 +322,19 @@ const Layout: React.FC = () => {
                 <Home className="h-4 w-4 text-green-600" />
               </div>
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-900">Sistema v1.0</p>
-                <p className="text-xs text-gray-500">Con Backup Automático</p>
+                <p className="text-sm font-medium text-gray-900">{businessName}</p>
+                {contactLabel ? (
+                  <p className="text-xs text-gray-500">{contactLabel}</p>
+                ) : (
+                  <p className="text-xs text-gray-400">Configura datos de contacto en "Configuración"</p>
+                )}
               </div>
             </div>
-            {isAdmin && (
+            {currentUser && (
               <button
                 onClick={handleLogout}
                 className="p-2 text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                title="Cerrar sesión de administrador"
+                title="Cerrar sesión"
               >
                 <LogOut className="h-4 w-4" />
               </button>

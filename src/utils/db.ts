@@ -13,7 +13,9 @@ import {
   ExpenseTransaction,
   AdminTurn,
   TurnClosure,
-  OpenBill
+  OpenBill,
+  BusinessConfig,
+  UserAccount
 } from '../types';
 
 // ---------- Fallback a localStorage si falla IndexedDB ----------
@@ -75,6 +77,8 @@ const ADMIN_TURNS_KEY = 'villanueva-admin-turns';
 const TURN_CLOSURES_KEY = 'villanueva-turn-closures';
 const WITHDRAWAL_COUNTER_KEY = 'villanueva-withdrawal-counter';
 const OPEN_BILLS_KEY = 'villanueva-open-bills';
+const BUSINESS_CONFIG_KEY = 'villanueva-business-config';
+const USERS_KEY = 'villanueva-users';
 
 // ---------- Generadores ----------
 const getNextReceiptNumber = async (): Promise<string> => {
@@ -92,6 +96,92 @@ const getNextWithdrawalId = async (): Promise<string> => {
   await storage.set(WITHDRAWAL_COUNTER_KEY, nextCounter);
   const paddedNumber = nextCounter.toString().padStart(4, '0');
   return `RETIRO-${paddedNumber}`;
+};
+
+// ---------- Configuración de negocio y usuarios ----------
+
+export const getBusinessConfig = async (): Promise<BusinessConfig | null> => {
+  const config = await storage.get(BUSINESS_CONFIG_KEY);
+  return config || null;
+};
+
+export const saveBusinessConfig = async (
+  updates: Partial<BusinessConfig>
+): Promise<BusinessConfig> => {
+  const current = await getBusinessConfig();
+  const now = new Date().toISOString();
+  const base: BusinessConfig = current || {
+    id: 'business-config',
+    businessName: 'Kiosco Deportivo',
+    tagline: 'Energía para cada partido',
+    addressLine1: '',
+    city: '',
+    phone: '',
+    updatedAt: now
+  };
+
+  const next: BusinessConfig = {
+    ...base,
+    ...updates,
+    updatedAt: now
+  };
+
+  await storage.set(BUSINESS_CONFIG_KEY, next);
+  return next;
+};
+
+export const getUsers = async (): Promise<UserAccount[]> => {
+  const users = await storage.get(USERS_KEY);
+  return users || [];
+};
+
+export const addUserAccount = async (
+  user: Omit<UserAccount, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<UserAccount> => {
+  const users = await getUsers();
+  const timestamp = new Date().toISOString();
+  const newUser: UserAccount = {
+    ...user,
+    id: (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
+      ? crypto.randomUUID()
+      : `user-${Date.now()}`,
+    createdAt: timestamp,
+    updatedAt: timestamp
+  };
+  users.push(newUser);
+  await storage.set(USERS_KEY, users);
+  return newUser;
+};
+
+export const updateUserAccount = async (
+  id: string,
+  updates: Partial<UserAccount>
+): Promise<UserAccount | null> => {
+  const users = await getUsers();
+  const index = users.findIndex(user => user.id === id);
+  if (index === -1) return null;
+
+  const timestamp = new Date().toISOString();
+  const current = users[index];
+  const next: UserAccount = {
+    ...current,
+    ...updates,
+    password: updates.password === undefined ? current.password : updates.password,
+    updatedAt: timestamp
+  };
+
+  users[index] = next;
+  await storage.set(USERS_KEY, users);
+  return next;
+};
+
+export const deleteUserAccount = async (id: string): Promise<boolean> => {
+  const users = await getUsers();
+  const filtered = users.filter(user => user.id !== id);
+  if (filtered.length === users.length) return false;
+
+  await storage.set(USERS_KEY, filtered);
+  return true;
 };
 
 // ---------- Inicialización por defecto ----------
@@ -132,6 +222,47 @@ export const initializeDefaultData = async () => {
     ];
     for (const product of defaultProducts) {
       await addProduct(product);
+    }
+  }
+
+  // Configuración del negocio
+  const config = await getBusinessConfig();
+  if (!config) {
+    await saveBusinessConfig({
+      businessName: 'Kiosco Deportivo Villanueva',
+      tagline: 'Energía para cada partido',
+      addressLine1: 'Av. del Deporte 500',
+      addressLine2: 'Complejo Villanueva',
+      city: 'San Benito',
+      state: 'Entre Ríos',
+      phone: '+54 9 343 555-0199',
+      email: 'contacto@villanuevadeportes.com',
+      website: 'villanuevadeportes.com'
+    });
+  }
+
+  // Usuarios iniciales
+  const existingUsers = await getUsers();
+  if (existingUsers.length === 0) {
+    const defaultUsers: Array<Omit<UserAccount, 'id' | 'createdAt' | 'updatedAt'>> = [
+      {
+        name: 'Administrador General',
+        username: 'admin',
+        role: 'admin',
+        password: '2580',
+        isActive: true
+      },
+      {
+        name: 'Vendedor de Mostrador',
+        username: 'vendedor',
+        role: 'seller',
+        password: '1234',
+        isActive: true
+      }
+    ];
+
+    for (const user of defaultUsers) {
+      await addUserAccount(user);
     }
   }
 };
@@ -522,6 +653,8 @@ export const exportData = async () => {
   const expenses = await getExpenses();
   const adminTurns = await getAdminTurns();
   const turnClosures = await getTurnClosures();
+  const businessConfig = await getBusinessConfig();
+  const users = await getUsers();
 
   // Contadores
   const receiptCounter = (await storage.get(RECEIPT_COUNTER_KEY)) || 0;
@@ -570,6 +703,8 @@ export const exportData = async () => {
     expenses,
     adminTurns,
     turnClosures,
+    businessConfig,
+    users,
     carnets,
     classData,
     counters: { receiptCounter, withdrawalCounter },
@@ -601,6 +736,8 @@ export const importData = async (data: any) => {
   if (data.expenses) await storage.set(EXPENSES_KEY, data.expenses);
   if (data.adminTurns) await storage.set(ADMIN_TURNS_KEY, data.adminTurns);
   if (data.turnClosures) await storage.set(TURN_CLOSURES_KEY, data.turnClosures);
+  if (data.businessConfig) await storage.set(BUSINESS_CONFIG_KEY, data.businessConfig);
+  if (data.users) await storage.set(USERS_KEY, data.users);
 
   if (data.counters) {
     if (typeof data.counters.receiptCounter === 'number') {

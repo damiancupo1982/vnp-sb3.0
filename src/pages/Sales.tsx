@@ -12,6 +12,7 @@ const Sales: React.FC = () => {
     activeTurn,
     setActiveTurn,
     isAdmin,
+    businessConfig,
     addToCart,
     removeFromCart,
     updateCartQuantity,
@@ -28,6 +29,12 @@ const Sales: React.FC = () => {
   const [adminName, setAdminName] = useState('');
   const [initialCash, setInitialCash] = useState(0);
   const [realTotals, setRealTotals] = useState({ efectivo: 0, transferencia: 0, expensa: 0, total: 0 });
+
+  const kioskName = businessConfig?.businessName || 'Kiosco Deportivo';
+  const kioskTagline = businessConfig?.tagline || 'Ventas rápidas para tus eventos deportivos';
+  const kioskLocation = [businessConfig?.addressLine1, businessConfig?.city]
+    .filter(Boolean)
+    .join(' · ');
 
   useEffect(() => {
     refreshData();
@@ -425,25 +432,35 @@ const Sales: React.FC = () => {
       
       {/* Hero Section with Logo Background */}
       <div className="relative bg-gradient-to-r from-blue-600 to-green-600 rounded-lg mb-8 overflow-hidden">
-        <div 
+        <div
           className="absolute inset-0 bg-cover bg-center opacity-30"
           style={{ backgroundImage: 'url("/logo celeste.jpg")' }}
         ></div>
         <div className="absolute inset-0 bg-black opacity-40"></div>
         <div className="relative px-6 py-12 text-center">
-          <div className="flex justify-center mb-4">
-            <div className="bg-white bg-opacity-20 rounded-full p-4">
+          <div className="flex justify-center mb-4 space-x-4">
+            <div className="bg-white bg-opacity-20 rounded-full p-4 flex items-center justify-center">
               <ShoppingCart className="h-12 w-12 text-white" />
+            </div>
+            <div className="bg-white bg-opacity-20 rounded-full p-4 flex items-center justify-center">
+              <img
+                src="/tennis-ball.svg"
+                alt="Pelota de tenis"
+                className="h-12 w-12"
+              />
             </div>
           </div>
           <h1 className="text-3xl font-bold text-white mb-2">
-            Villanueva Pádel - SAN BENITO
+            {kioskName}
           </h1>
-          <p className="text-blue-100 text-lg">
-            {isAdmin 
-              ? 'Panel completo de ventas creado por Damian Cupo' 
-              : 'Sistema de ventas rápidas para empleados'
-            }
+          <p className="text-blue-100 text-lg">{kioskTagline}</p>
+          {kioskLocation && (
+            <p className="text-blue-100 text-sm mt-2">{kioskLocation}</p>
+          )}
+          <p className="text-blue-100 text-sm mt-3">
+            {isAdmin
+              ? 'Panel completo de ventas y control administrativo'
+              : 'Modo vendedor con operaciones rápidas y seguras'}
           </p>
           <div className="mt-6 flex justify-center space-x-8 text-white">
             <div className="text-center">
