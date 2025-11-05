@@ -1,19 +1,39 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { Product, Movement, Sale, SaleItem, Court, CourtService, CourtReservation, CourtBill, Expense, AdminTurn, TurnClosure } from '../types';
-import { 
-  getProducts, 
-  getMovements, 
-  getSales, 
-  getCourts, 
-  getCourtServices, 
-  getReservations, 
-  getCourtBills, 
+import {
+  Product,
+  Movement,
+  Sale,
+  SaleItem,
+  Court,
+  CourtService,
+  CourtReservation,
+  CourtBill,
+  Expense,
+  AdminTurn,
+  TurnClosure,
+  BusinessConfig,
+  UserAccount
+} from '../types';
+import {
+  getProducts,
+  getMovements,
+  getSales,
+  getCourts,
+  getCourtServices,
+  getReservations,
+  getCourtBills,
   getExpenses,
   getAdminTurns,
   getTurnClosures,
   getActiveTurn,
-  initializeDefaultData 
+  initializeDefaultData,
+  getBusinessConfig,
+  saveBusinessConfig,
+  getUsers,
+  addUserAccount as addUserAccountDb,
+  updateUserAccount as updateUserAccountDb,
+  deleteUserAccount as deleteUserAccountDb
 } from '../utils/db';
 import { getCarnets } from '../utils/carnetsDb';
 
@@ -78,7 +98,10 @@ interface StoreState {
   openBills: OpenBill[]; // Facturas abiertas de canchas
   isLoading: boolean;
   isAdmin: boolean;
-  
+  businessConfig: BusinessConfig | null;
+  users: UserAccount[];
+  currentUser: UserAccount | null;
+
   // Actions
   setProducts: (products: Product[]) => void;
   setMovements: (movements: Movement[]) => void;
@@ -102,6 +125,17 @@ interface StoreState {
   clearCart: () => void;
   setLoading: (loading: boolean) => void;
   setAdmin: (isAdmin: boolean) => void;
+  setBusinessConfig: (config: BusinessConfig | null) => void;
+  setUsers: (users: UserAccount[]) => void;
+  setCurrentUser: (user: UserAccount | null) => void;
+  updateBusinessProfile: (updates: Partial<BusinessConfig>) => Promise<BusinessConfig>;
+  createUserAccount: (
+    user: Omit<UserAccount, 'id' | 'createdAt' | 'updatedAt'>
+  ) => Promise<UserAccount>;
+  updateUserAccount: (id: string, updates: Partial<UserAccount>) => Promise<UserAccount | null>;
+  removeUserAccount: (id: string) => Promise<boolean>;
+  login: (username: string, password: string) => Promise<{ success: boolean; message?: string; user?: UserAccount }>;
+  logout: () => void;
 
   /** NUEVO: registrar retiro de efectivo o transferencia y actualizar totales del turno */
   withdrawCash: (amount: number, notes?: string, method?: 'efectivo' | 'transferencia') => Promise<void>;
@@ -130,6 +164,9 @@ export const useStore = create<StoreState>()(
       openBills: [],
       isLoading: false,
       isAdmin: false,
+      businessConfig: null,
+      users: [],
+      currentUser: null,
       
       setProducts: (products) => set({ products }),
       setMovements: (movements) => set({ movements }),
@@ -164,7 +201,84 @@ export const useStore = create<StoreState>()(
         localStorage.setItem('villanueva-open-bills', JSON.stringify(updated));
       },
       setLoading: (isLoading) => set({ isLoading }),
-      setAdmin: (isAdmin) => set({ isAdmin }),
+      setAdmin: (isAdmin) => {
+        const currentUser = get().currentUser;
+        if (!isAdmin && currentUser?.role === 'admin') {
+          set({ isAdmin: false, currentUser: null });
+        } else {
+          set({ isAdmin });
+        }
+      },
+      setBusinessConfig: (businessConfig) => set({ businessConfig }),
+      setUsers: (users) => set({ users }),
+      setCurrentUser: (user) => set({ currentUser: user, isAdmin: !!user && user.role === 'admin' }),
+      updateBusinessProfile: async (updates) => {
+        const updated = await saveBusinessConfig(updates);
+        set({ businessConfig: updated });
+        return updated;
+      },
+      createUserAccount: async (user) => {
+        const newUser = await addUserAccountDb(user);
+        set((state) => ({ users: [...state.users, newUser] }));
+        return newUser;
+      },
+      updateUserAccount: async (id, updates) => {
+        const updated = await updateUserAccountDb(id, updates);
+        if (!updated) return null;
+        set((state) => {
+          const users = state.users.map(user => user.id === id ? updated : user);
+          const next: Partial<StoreState> = { users };
+          if (state.currentUser?.id === id) {
+            next.currentUser = updated;
+            next.isAdmin = updated.role === 'admin';
+          }
+          return next as Partial<StoreState>;
+        });
+        return updated;
+      },
+      removeUserAccount: async (id) => {
+        const success = await deleteUserAccountDb(id);
+        if (!success) return false;
+        set((state) => {
+          const users = state.users.filter(user => user.id !== id);
+          const next: Partial<StoreState> = { users };
+          if (state.currentUser?.id === id) {
+            next.currentUser = null;
+            next.isAdmin = false;
+          }
+          return next as Partial<StoreState>;
+        });
+        return true;
+      },
+      login: async (username, password) => {
+        const trimmed = username.trim();
+        if (!trimmed) {
+          return { success: false, message: 'Ingrese el usuario' };
+        }
+
+        let users = get().users;
+        if (!users.length) {
+          users = await getUsers();
+          set({ users });
+        }
+
+        const found = users.find(user => user.username.toLowerCase() === trimmed.toLowerCase());
+        if (!found) {
+          return { success: false, message: 'Usuario no encontrado' };
+        }
+        if (!found.isActive) {
+          return { success: false, message: 'Usuario desactivado' };
+        }
+        if (found.password !== password) {
+          return { success: false, message: 'Contraseña incorrecta' };
+        }
+
+        set({ currentUser: found, isAdmin: found.role === 'admin' });
+        return { success: true, user: found };
+      },
+      logout: () => {
+        set({ currentUser: null, isAdmin: false });
+      },
       
       addToCart: (product, quantity) => {
         const cart = get().cart;
@@ -267,7 +381,22 @@ export const useStore = create<StoreState>()(
         set({ isLoading: true });
         try {
           await initializeDefaultData();
-          const [products, movements, sales, courts, courtServices, reservations, courtBills, expenses, adminTurns, turnClosures, activeTurn, carnets] = await Promise.all([
+          const [
+            products,
+            movements,
+            sales,
+            courts,
+            courtServices,
+            reservations,
+            courtBills,
+            expenses,
+            adminTurns,
+            turnClosures,
+            activeTurn,
+            carnets,
+            businessConfig,
+            users
+          ] = await Promise.all([
             getProducts(),
             getMovements(),
             getSales(),
@@ -279,13 +408,41 @@ export const useStore = create<StoreState>()(
             getAdminTurns(),
             getTurnClosures(),
             getActiveTurn(),
-            getCarnets()
+            getCarnets(),
+            getBusinessConfig(),
+            getUsers()
           ]);
-          
+
           // Cargar facturas abiertas desde localStorage
           const openBills = JSON.parse(localStorage.getItem('villanueva-open-bills') || '[]');
-          
-          set({ products, movements, sales, courts, courtServices, reservations, courtBills, expenses, adminTurns, turnClosures, activeTurn, carnets, openBills });
+
+          set({
+            products,
+            movements,
+            sales,
+            courts,
+            courtServices,
+            reservations,
+            courtBills,
+            expenses,
+            adminTurns,
+            turnClosures,
+            activeTurn,
+            carnets,
+            openBills,
+            businessConfig: businessConfig || null,
+            users
+          });
+
+          const currentUser = get().currentUser;
+          if (currentUser) {
+            const refreshedUser = users.find(user => user.id === currentUser.id);
+            if (refreshedUser) {
+              set({ currentUser: refreshedUser, isAdmin: refreshedUser.role === 'admin' });
+            } else {
+              set({ currentUser: null, isAdmin: false });
+            }
+          }
         } catch (error) {
           console.error('Error refreshing data:', error);
         } finally {
@@ -295,15 +452,19 @@ export const useStore = create<StoreState>()(
     }),
     {
       name: 'villanueva-padel-store',
-      partialize: (state) => ({ 
+      partialize: (state) => ({
         isAdmin: state.isAdmin,
-        openBills: state.openBills 
+        openBills: state.openBills,
+        currentUser: state.currentUser
       }),
       onRehydrateStorage: () => (state) => {
         // Sincronizar openBills con localStorage al rehidratar
         if (state) {
           const openBills = JSON.parse(localStorage.getItem('villanueva-open-bills') || '[]');
           state.openBills = openBills;
+          if (state.currentUser) {
+            state.isAdmin = state.currentUser.role === 'admin';
+          }
         }
       }
     }
