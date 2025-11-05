@@ -19,6 +19,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
 }) => {
   const isOutOfStock = product.stock === 0;
   const isLowStock = product.stock < 5;
+  const stockStatus = isOutOfStock ? 'Sin stock' : isLowStock ? 'Stock bajo' : 'Stock normal';
   
   const getCategoryIcon = () => {
     switch (product.category.toLowerCase()) {
@@ -58,7 +59,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
             <div className="ml-2" />
             <h3 className="font-medium text-gray-900">{product.name}</h3>
           </div>
-          <div className="flex items-center space-x-1">
+          <div className="flex flex-col items-end space-y-1">
             <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
               isOutOfStock ? 'bg-red-100 text-red-800' :
               isLowStock ? 'bg-yellow-100 text-yellow-800' :
@@ -66,6 +67,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
             }`}>
               {product.stock} u
             </span>
+            <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wide">{stockStatus}</span>
           </div>
         </div>
         
